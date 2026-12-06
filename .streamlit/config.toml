@@ -1,0 +1,16 @@
+[theme]
+base = "light"
+primaryColor = "#EF5968"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#FFF7F7"
+textColor = "#29292E"
+redColor = "#D62828"
+chartCategoricalColors = ["#EF5968", "#D62828", "#8B0000", "#29292E"]
+baseRadius = "large"
+buttonRadius = "large"
+
+[theme.sidebar]
+backgroundColor = "#8B0000"
+secondaryBackgroundColor = "#941F32"
+textColor = "#FFFFFF"
+primaryColor = "#EF5968"

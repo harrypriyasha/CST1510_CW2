@@ -23,16 +23,25 @@ def is_valid_hash(password, hashed):
     return bcrypt.checkpw(password.encode("utf-8"), hashed.encode("utf-8"))
 
 # ---- SQL: create, read, update, delete -------------------------------------
+def add_user(conn, username, password_hash, first_name="", last_name="",
+             email="", recovery_email="", security_question="",
+             security_answer_hash="", terms_accepted=0, role="user"):
+    """INSERT one user into the database."""
 
-def add_user(conn, username, password_hash, role="user"):
-    """INSERT one user. Raises sqlite3.IntegrityError if the username is taken."""
     cur = conn.cursor()
-    cur.execute(
-        "INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
-        (username, password_hash, role),
-    )
-    conn.commit()
 
+    cur.execute(
+        """INSERT INTO users
+        (username, password_hash, role, first_name, last_name, email,
+         recovery_email, security_question, security_answer_hash,
+         terms_accepted)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (username, password_hash, role, first_name, last_name, email,
+         recovery_email, security_question, security_answer_hash,
+         terms_accepted),
+    )
+
+    conn.commit()
 
 def get_user(conn, username):
     """SELECT one user: (id, username, password_hash, role), or None."""
@@ -64,22 +73,72 @@ def delete_user(conn, username):
 
 # ---- register and log in (Week 9, now using the database) --------------------
 
-def register_user(conn, username, password):
-    """Add a new user. Returns (True or False, a message)."""
+def register_user(conn, username, password, first_name, last_name,
+                  email, recovery_email, security_question,
+                  security_answer, terms_accepted):
+    """Register a new user. Returns (True or False, a message)."""
+
+    # Clean up the input
     username = username.strip()
+    first_name = first_name.strip()
+    last_name = last_name.strip()
+    email = email.strip().lower()
+    recovery_email = recovery_email.strip().lower()
+    security_question = security_question.strip()
+    security_answer = security_answer.strip()
 
-    if username == "":
-        return False, "Username cannot be empty."
+    # Check that all required fields are completed
+    if not all([username, first_name, last_name, email,
+                recovery_email, security_question, security_answer]):
+        return False, "Please complete all fields."
 
+    # Check password length
     if len(password) < 8:
         return False, "Password must be at least 8 characters."
 
+    # Check for an uppercase letter
+    if not any(char.isupper() for char in password):
+        return False, "Password must contain an uppercase letter."
+
+    # Check for a lowercase letter
+    if not any(char.islower() for char in password):
+        return False, "Password must contain a lowercase letter."
+
+    # Check for a number
+    if not any(char.isdigit() for char in password):
+        return False, "Password must contain a number."
+
+    # Check for a symbol
+    if not any(not char.isalnum() for char in password):
+        return False, "Password must contain a symbol."
+
+    # Email validation
+    if "@" not in email or "." not in email:
+        return False, "Please enter a valid email address."
+
+    if "@" not in recovery_email or "." not in recovery_email:
+        return False, "Please enter a valid recovery email."
+
+    # Check that the Terms and Conditions have been accepted
+    if not terms_accepted:
+        return False, "You must accept the Terms and Conditions."
+
+    # Hash the password and security answer
+    password_hash = generate_hash(password)
+    answer_hash = generate_hash(security_answer.casefold())
+
+    # Save the new user in the database
     try:
-        add_user(conn, username, generate_hash(password))
+        add_user(
+            conn, username, password_hash,
+            first_name, last_name, email,
+            recovery_email, security_question,
+            answer_hash, 1
+        )
     except sqlite3.IntegrityError:
         return False, "That username is already taken."
 
-    return True, "Registered. You can log in now."
+    return True, "Registration successful! You may now log in. "
 
 
 def login_user(conn, username, password):
@@ -109,3 +168,15 @@ def migrate_users_file(conn, path):
 
     return added
 
+def update_password(conn, username, new_password):
+    """Update a user's password."""
+
+    password_hash = generate_hash(new_password)
+
+    cur = conn.cursor()
+    cur.execute(
+        "UPDATE users SET password_hash = ? WHERE username = ?",
+        (password_hash, username)
+    )
+
+    conn.commit()
