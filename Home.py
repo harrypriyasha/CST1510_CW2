@@ -11,7 +11,8 @@ from app_model.schema import create_user_table
 from app_model.session import init_session, log_in, log_out
 from app_model.users import get_user, login_user, register_user, update_password, is_valid_hash
 from app_model.email_verification import generate_otp, send_otp, verify_otp
-from app_model.records import get_all_records
+from app_model.records import get_all_records, load_csv, count_records
+from pathlib import Path
 import time
 import plotly.express as px
 
@@ -28,6 +29,18 @@ if "registration_data" not in st.session_state:
 
 conn = connect_database()
 create_user_table(conn)
+
+# Create the COVID-19 records table if it does not exist
+csv_path = Path(__file__).parent / "DATA" / "raw.csv"
+
+cur = conn.cursor()
+cur.execute("""
+    SELECT name FROM sqlite_master
+    WHERE type='table' AND name='records'
+""")
+
+if cur.fetchone() is None or count_records(conn) == 0:
+    load_csv(conn, csv_path)
 
 
 
