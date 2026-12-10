@@ -12,6 +12,8 @@ st.set_page_config(page_title="Dashboard", layout="wide")
 require_login()
 
 st.title("Dashboard")
+st.subheader("View key statistics and interactive charts to explore COVID-19 trends across different categories.")
+st.divider()
 conn = connect_database()
 df = get_all_records(conn)
 conn.close()

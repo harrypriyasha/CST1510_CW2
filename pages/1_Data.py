@@ -12,6 +12,8 @@ st.set_page_config(page_title="Data", layout="wide")
 require_login()
 
 st.title("Data")
+st.subheader("Explore, search and sort the COVID-19 dataset to find specific records and information.")
+st.divider()
 conn = connect_database()
 
 try:

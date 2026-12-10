@@ -13,6 +13,8 @@ st.set_page_config(page_title="Manage", layout="wide")
 require_login()
 
 st.title("Manage the data")
+st.subheader("Add, edit and delete records in the COVID-19 dataset to keep the information up to date")
+st.divider()
 conn = connect_database()
 
 df = get_all_records(conn)
