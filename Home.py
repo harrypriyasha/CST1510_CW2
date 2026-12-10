@@ -197,7 +197,7 @@ else:
 
             reset_username = st.text_input("Enter your username")
 
-            if st.button("Continue"):
+            if st.button("Continue", key="forgot_password_continue"):
                 user = get_user(conn, reset_username.strip())
 
                 if user is None:
@@ -698,7 +698,7 @@ else:
                         st.rerun()
 
                 with col2:
-                    if st.button("Continue"):
+                    if st.button("Continue", key="review_details_continue"):
                         st.session_state["registration_step"] = 5
                         st.rerun()
 
