@@ -15,44 +15,93 @@ MUST_HAVE = ["cases", "continent"]                   # drop any row that is empt
 
 RAW_FILE = Path(__file__).parent / "DATA" / "raw.csv"
 
-# ---- The functions -------------, or None if something went wrong."""
-def get_data(url, params):
-    """Ask the API for data. Returns the JSON reply"""
-    try:
-        response = requests.get(url, params=params, timeout=15)
-        response.raise_for_status()          # turns 404, 500 ... into an error
-        return response.json()
-    except requests.RequestException as error:
-        print("Could not get the data:", error)
-        return None
+class DataLoader:
+
+    def __init__(self, url, params, records_key=None):
+        self.url = url
+        self.params = params
+        self.records_key = records_key
+
+        self.data = None
+        self.df = None
+        
+        
+    def get_data(self):
+        """Retrieve COVID-19 data from the API."""
+        try:
+            response = requests.get(
+                self.url,
+                params=self.params,
+                timeout=15
+            )
+            response.raise_for_status()
+
+            self.data = response.json()
+            return self.data
+
+        except requests.RequestException as error:
+            print("Could not get the data:", error)
+            return None
+        
+        
+        
+    def make_table(self):
+        """Convert the API data into a pandas DataFrame."""
+        if self.data is None:
+            print("No data available to convert.")
+            return None
+
+        records = self.data[self.records_key] if self.records_key else self.data
+        self.df = pd.json_normalize(records, sep="_")
+
+        return self.df
+
+    
+    def tidy_data(self):
+        """Rename, select and clean the DataFrame."""
+        if self.df is None:
+            print("No DataFrame available to clean.")
+            return None
+
+        self.df = self.df.rename(columns=RENAME)
+        self.df = self.df[KEEP]
+        self.df = self.df.dropna(subset=MUST_HAVE)
+
+        return self.df
 
 
-def make_table(data, records_key):
-    """Turn the JSON reply into a pandas table."""
-    records = data[records_key] if records_key else data
-    return pd.json_normalize(records, sep="_")      # nested {"a": {"b": 1}} becomes column a_b
+    def save_data(self, path):
+        """Save the cleaned DataFrame as a CSV file."""
+        if self.df is None:
+            print("No DataFrame available to save.")
+            return
 
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
 
-def tidy_data(df):
-    """Rename, keep and clean the columns."""
-    df = df.rename(columns=RENAME)
-    # Extra cleaning for your own data can go here (the earthquake example in Step 5 shows two lines).
-    df = df[KEEP]
-    df = df.dropna(subset=MUST_HAVE)
-    return df
+        self.df.to_csv(path, index=False)
 
-
-def save_data(df, path):
-    """Save the table as a CSV file."""
-    path.parent.mkdir(exist_ok=True)
-    df.to_csv(path, index=False)
-    print(f"Saved {len(df)} rows to {path}")
+        print(f"Saved {len(self.df)} rows to {path}")
 
 
 if __name__ == "__main__":
-    data = get_data(URL, PARAMS)
+
+    # Create a DataLoader object
+    loader = DataLoader(URL, PARAMS, RECORDS_KEY)
+
+    # Retrieve COVID-19 data
+    data = loader.get_data()
+
     if data is not None:
-        table = make_table(data, RECORDS_KEY)
-        table = tidy_data(table)
+
+        # Convert the data into a DataFrame
+        table = loader.make_table()
+
+        # Clean the DataFrame
+        table = loader.tidy_data()
+
+        # Display the first five rows
         print(table.head())
-        save_data(table, RAW_FILE)
+
+        # Save the cleaned data
+        loader.save_data(RAW_FILE)

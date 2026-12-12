@@ -7,6 +7,7 @@ import streamlit as st
 from app_model.db import connect_database
 from app_model.records import get_all_records
 from app_model.session import require_login
+from app_model.covid_analytics import CovidAnalytics
 
 st.set_page_config(page_title="Dashboard", layout="wide")
 require_login()
@@ -53,3 +54,22 @@ right.bar_chart(df.groupby(category)[value].mean())
 
 st.subheader(f"Every row: {value}")
 st.line_chart(df[value].reset_index(drop=True))
+
+st.divider()
+st.subheader("COVID-19 Individual Country Analytics")
+
+analytics = CovidAnalytics(df)
+
+countries = analytics.get_countries()
+selected_country = st.selectbox("Select a country", countries)
+
+details = analytics.get_country_details(selected_country)
+
+if details is not None:
+    col1, col2 = st.columns(2)
+    col3, col4 = st.columns(2)
+
+    col1.metric("Total Population", f"{details['population']:,.0f}")
+    col2.metric("Total Cases", f"{details['cases']:,.0f}")
+    col3.metric("Total Deaths", f"{details['deaths']:,.0f}")
+    col4.metric("Death Rate", f"{details['death_rate']:.2f}%")
