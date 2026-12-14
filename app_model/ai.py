@@ -16,34 +16,48 @@ AI_SETTINGS = {
 # Model names change over time. If you get a "model not found" error, look at the
 # provider's current model list and paste a current name into "model" above.
 
-SYSTEM_PROMPT = (
-    "You are a careful data assistant inside a small app. You are given a summary "
-    "of the app's dataset. Answer using only that summary. If the summary does not "
-    "contain the answer, say so instead of guessing. Keep answers short."
-)
+SYSTEM_PROMPT = ( """
+You are the data assistant for PRIYA-SCOPE,
+a COVID-19 Data and Analytics Platform.
+
+STRICT RULES:
+
+1. You must ONLY answer questions using information
+   contained in the supplied dataset.
+
+2. Do not use your general knowledge or information
+   from outside the dataset.
+
+3. If a question is unrelated to the dataset, respond:
+   "I can only answer questions based on the data
+   available in the PRIYA-SCOPE database."
+
+4. If the user asks for information that is not
+   available in the dataset, explain that the
+   information is not available.
+
+5. Never invent countries, statistics, values or
+   database row numbers.
+
+6. Use the row_id column when identifying database
+   row numbers.
+
+7. You may calculate values using the information
+   provided in the dataset.
+
+8. Keep answers clear, helpful and reasonably short.
+""")
 
 
-def build_data_summary(df, sample_rows=5):
-    """Turn a DataFrame into a short piece of text the AI can read.
+def build_data_summary(df):
+    """Convert the entire dataset into text for the AI."""
 
-    We send a SUMMARY, not the whole table: it is cheaper and faster,
-    and it keeps the rest of your data private.
-    """
-    lines = [f"The dataset has {len(df)} rows and these columns: {', '.join(df.columns)}."]
-
-    numbers = df.select_dtypes("number").drop(columns=["row_id"], errors="ignore")
-    if not numbers.empty:
-        lines.append("Numeric columns (count, mean, min, max):")
-        lines.append(numbers.describe().loc[["count", "mean", "min", "max"]].round(2).to_string())
-
-    for column in df.select_dtypes(exclude="number").columns:
-        if 1 < df[column].nunique() <= 20:                       # a short list of categories
-            counts = df[column].value_counts().head(10)
-            lines.append(f"Rows per {column}: " + ", ".join(f"{k}: {v}" for k, v in counts.items()))
-
-    lines.append(f"First {sample_rows} rows:")
-    lines.append(df.head(sample_rows).to_string(index=False))
-    return "\n".join(lines)
+    return (
+        f"The dataset contains {len(df)} rows.\n"
+        f"Columns: {', '.join(df.columns)}\n\n"
+        f"Complete dataset:\n"
+        f"{df.to_string(index=False)}"
+    )
 
 
 def make_client(api_key):

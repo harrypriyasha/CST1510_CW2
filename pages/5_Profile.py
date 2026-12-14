@@ -1,4 +1,8 @@
 
+"""
+pages/5_Profile.py - User profile and account management.
+"""
+
 import streamlit as st
 import sqlite3
 import time
@@ -9,133 +13,71 @@ from app_model.users import get_user
 from app_model.email_verification import generate_otp, send_otp, verify_otp
 
 
-st.set_page_config(page_title="My Profile", layout="wide")
+class ProfilePage:
 
-# Check that the user is logged in
-require_login()
+    def __init__(self):
+        """Initialise the profile page and retrieve the logged-in user."""
 
+        self.username = st.session_state["username"]
+        self.user = None
 
-# FUNCTION TO UPDATE PROFILE INFORMATION
-def update_profile(user_id, first_name, last_name, email):
+        conn = connect_database()
 
-    conn = connect_database()
+        try:
+            self.user = get_user(conn, self.username)
+        finally:
+            conn.close()
 
-    try:
-        cur = conn.cursor()
+    def update_profile(self, user_id, first_name, last_name, email):
+        """Update the user's personal information in the database."""
 
-        cur.execute(
-            """
-            UPDATE users
-            SET first_name = ?,
-                last_name = ?,
-                email = ?
-            WHERE id = ?
-            """,
-            (first_name, last_name, email, user_id)
-        )
+        conn = connect_database()
 
-        conn.commit()
+        try:
+            cur = conn.cursor()
 
-    finally:
-        conn.close()
+            cur.execute(
+                """
+                UPDATE users
+                SET first_name = ?,
+                    last_name = ?,
+                    email = ?
+                WHERE id = ?
+                """,
+                (first_name, last_name, email, user_id)
+            )
 
+            conn.commit()
 
-# EDIT PROFILE POPUP
-@st.dialog("Edit Profile", width="large")
-def edit_profile(user):
+        finally:
+            conn.close()
 
-    st.write("Update your personal information below.")
+    def resend_otp(self, email):
+        """Generate and send a new verification code."""
 
-    user_id = user[0]
+        otp = generate_otp()
 
-    first_name = st.text_input(
-        "First Name",
-        value=user[4],
-        key=f"profile_first_{user_id}"
-    )
+        try:
+            send_otp(email, otp)
 
-    last_name = st.text_input(
-        "Last Name",
-        value=user[5],
-        key=f"profile_last_{user_id}"
-    )
+            st.session_state["profile_otp"] = otp
+            st.session_state["profile_otp_expiry"] = time.time() + 300
+            st.session_state["profile_otp_attempts"] = 0
 
-    st.text_input(
-        "Username",
-        value=user[1],
-        disabled=True,
-        key=f"profile_username_{user_id}"
-    )
+            st.success("A new verification code has been sent!")
 
-    email = st.text_input(
-        "Email Address",
-        value=user[6],
-        key=f"profile_email_{user_id}"
-    )
+        except Exception as e:
+            st.error(f"Could not send verification email: {e}")
 
-    if st.button("Save Changes", type="primary"):
+    def verify_new_email(self, user_id):
+        """Verify the user's new email address using an OTP."""
 
-        if not first_name.strip() or not last_name.strip() or not email.strip():
-            st.error("Please complete all required fields.")
+        pending = st.session_state.get("profile_pending")
 
-        elif "@" not in email or "." not in email:
-            st.error("Please enter a valid email address.")
-
-        elif email.strip().lower() != user[6].lower():
-
-            new_email = email.strip().lower()
-            otp = generate_otp()
-
-            try:
-                send_otp(new_email, otp)
-
-                st.session_state["profile_pending"] = {
-                    "user_id": user_id,
-                    "first_name": first_name.strip(),
-                    "last_name": last_name.strip(),
-                    "email": new_email
-                }
-
-                st.session_state["profile_otp"] = otp
-                st.session_state["profile_otp_expiry"] = time.time() + 300
-                st.session_state["profile_otp_attempts"] = 0
-
-                st.success("Verification code sent to your new email address!")
-
-            except Exception as e:
-                st.error(f"Could not send verification email: {e}")
-
-        else:
-
-            try:
-                update_profile(
-                    user_id,
-                    first_name.strip(),
-                    last_name.strip(),
-                    user[6]
-                )
-
-                st.success("Your profile has been updated!")
-
-                for key in [
-                    f"profile_first_{user_id}",
-                    f"profile_last_{user_id}",
-                    f"profile_email_{user_id}"
-                ]:
-                    st.session_state.pop(key, None)
-
-                st.rerun()
-
-            except sqlite3.Error as e:
-                st.error(f"Could not update your profile: {e}")
-
-    # EMAIL VERIFICATION
-    pending = st.session_state.get("profile_pending")
-
-    if pending and pending["user_id"] == user_id:
+        if not pending or pending["user_id"] != user_id:
+            return
 
         st.divider()
-
         st.subheader("Verify Your New Email")
 
         st.write(
@@ -152,11 +94,17 @@ def edit_profile(user):
 
             if time.time() > st.session_state["profile_otp_expiry"]:
 
-                st.error("Your verification code has expired. Please request a new one.")
+                st.error(
+                    "Your verification code has expired. "
+                    "Please request a new one."
+                )
 
             elif st.session_state["profile_otp_attempts"] >= 5:
 
-                st.error("Too many incorrect attempts. Please request a new code.")
+                st.error(
+                    "Too many incorrect attempts. "
+                    "Please request a new code."
+                )
 
             else:
 
@@ -169,7 +117,7 @@ def edit_profile(user):
                 if ok:
 
                     try:
-                        update_profile(
+                        self.update_profile(
                             pending["user_id"],
                             pending["first_name"],
                             pending["last_name"],
@@ -189,7 +137,10 @@ def edit_profile(user):
                         ]:
                             st.session_state.pop(key, None)
 
-                        st.success("Your email and profile have been updated!")
+                        st.success(
+                            "Your email and profile have been updated!"
+                        )
+
                         st.rerun()
 
                     except sqlite3.Error as e:
@@ -199,7 +150,9 @@ def edit_profile(user):
 
                     st.session_state["profile_otp_attempts"] += 1
 
-                    remaining = 5 - st.session_state["profile_otp_attempts"]
+                    remaining = (
+                        5 - st.session_state["profile_otp_attempts"]
+                    )
 
                     st.error(
                         f"Incorrect verification code. "
@@ -207,77 +160,187 @@ def edit_profile(user):
                     )
 
         if st.button("Resend Verification Code"):
-
-            otp = generate_otp()
-
-            try:
-                send_otp(pending["email"], otp)
-
-                st.session_state["profile_otp"] = otp
-                st.session_state["profile_otp_expiry"] = time.time() + 300
-                st.session_state["profile_otp_attempts"] = 0
-
-                st.success("A new verification code has been sent!")
-
-            except Exception as e:
-                st.error(f"Could not send verification email: {e}")
-
-    if st.button("Cancel"):
-        st.rerun()
+            self.resend_otp(pending["email"])
 
 
-# RETRIEVE USER INFORMATION
-conn = connect_database()
+    def edit_profile(self):
+        """Display a dialog for editing the user's profile."""
 
-username = st.session_state["username"]
-user = get_user(conn, username)
+        user = self.user
 
-conn.close()
+        @st.dialog("Edit Profile", width="large")
+        def edit_dialog():
 
+            st.write("Update your personal information below.")
 
-# PROFILE PAGE
-# PROFILE PAGE
-col1, col2 = st.columns([5, 1])
+            user_id = user[0]
 
-with col1:
-    st.title("My Profile")
-    st.write("Manage your personal information and account details.")
+            first_name = st.text_input(
+                "First Name",
+                value=user[4],
+                key=f"profile_first_{user_id}"
+            )
 
-with col2:
-    if st.button("Log out", use_container_width=True):
-        log_out()
-        st.switch_page("Home.py")
+            last_name = st.text_input(
+                "Last Name",
+                value=user[5],
+                key=f"profile_last_{user_id}"
+            )
 
-if user is not None:
+            st.text_input(
+                "Username",
+                value=user[1],
+                disabled=True,
+                key=f"profile_username_{user_id}"
+            )
 
-    with st.container(border=True):
+            email = st.text_input(
+                "Email Address",
+                value=user[6],
+                key=f"profile_email_{user_id}"
+            )
 
-        st.markdown("### Personal Information")
+            if st.button("Save Changes", type="primary"):
 
-        st.caption("Your personal account details.")
+                if (
+                    not first_name.strip()
+                    or not last_name.strip()
+                    or not email.strip()
+                ):
+                    st.error("Please complete all required fields.")
 
-        st.divider()
+                elif "@" not in email or "." not in email:
+                    st.error("Please enter a valid email address.")
 
-        col1, col2 = st.columns(2)
+                elif email.strip().lower() != user[6].lower():
+
+                    new_email = email.strip().lower()
+                    otp = generate_otp()
+
+                    try:
+                        send_otp(new_email, otp)
+
+                        st.session_state["profile_pending"] = {
+                            "user_id": user_id,
+                            "first_name": first_name.strip(),
+                            "last_name": last_name.strip(),
+                            "email": new_email
+                        }
+
+                        st.session_state["profile_otp"] = otp
+                        st.session_state["profile_otp_expiry"] = (
+                            time.time() + 300
+                        )
+                        st.session_state["profile_otp_attempts"] = 0
+
+                        st.success(
+                            "Verification code sent to your new email address!"
+                        )
+
+                    except Exception as e:
+                        st.error(
+                            f"Could not send verification email: {e}"
+                        )
+
+                else:
+
+                    try:
+                        self.update_profile(
+                            user_id,
+                            first_name.strip(),
+                            last_name.strip(),
+                            user[6]
+                        )
+
+                        st.success("Your profile has been updated!")
+
+                        for key in [
+                            f"profile_first_{user_id}",
+                            f"profile_last_{user_id}",
+                            f"profile_email_{user_id}"
+                        ]:
+                            st.session_state.pop(key, None)
+
+                        st.rerun()
+
+                    except sqlite3.Error as e:
+                        st.error(f"Could not update your profile: {e}")
+
+            self.verify_new_email(user_id)
+
+            if st.button("Cancel"):
+                st.rerun()
+
+        edit_dialog()
+        
+
+    def display_header(self):
+        """Display the profile heading and logout button."""
+
+        col1, col2 = st.columns([5, 1])
 
         with col1:
-
-            st.caption("FIRST NAME")
-            st.write(user[4])
-
-            st.caption("USERNAME")
-            st.write(user[1])
+            st.title("My Profile")
+            st.write(
+                "Manage your personal information and account details."
+            )
 
         with col2:
+            if st.button("Log out", use_container_width=True):
+                log_out()
+                st.switch_page("Home.py")
+                
 
-            st.caption("LAST NAME")
-            st.write(user[5])
+    def display_profile(self):
+        """Display the user's personal information."""
 
-            st.caption("EMAIL ADDRESS")
-            st.write(user[6])
+        if self.user is None:
+            st.warning("User information could not be found.")
+            return
 
-        st.divider()
+        with st.container(border=True):
 
-        if st.button("Edit Profile", type="primary"):
-            edit_profile(user)
+            st.markdown("### Personal Information")
+            st.caption("Your personal account details.")
 
+            st.divider()
+
+            col1, col2 = st.columns(2)
+
+            with col1:
+                st.caption("FIRST NAME")
+                st.write(self.user[4])
+
+                st.caption("USERNAME")
+                st.write(self.user[1])
+
+            with col2:
+                st.caption("LAST NAME")
+                st.write(self.user[5])
+
+                st.caption("EMAIL ADDRESS")
+                st.write(self.user[6])
+
+            st.divider()
+
+            if st.button("Edit Profile", type="primary"):
+                self.edit_profile()
+                
+
+    def run(self):
+        """Run the complete Profile page."""
+
+        st.set_page_config(
+            page_title="My Profile",
+            layout="wide"
+        )
+
+        require_login()
+
+        self.display_header()
+        self.display_profile()
+
+
+if __name__ == "__main__":
+    page = ProfilePage()
+    page.run()
