@@ -21,7 +21,8 @@ df = get_all_records(conn)
 if df.empty:
     st.info("The database is empty. Run `python load_data.py` in the terminal first.")
     st.stop()
-
+    
+# Retrieve the database columns and identify which ones contain numerical data.
 columns = get_columns(conn)
 is_number = {c: pd.api.types.is_numeric_dtype(df[c]) for c in columns}
 
@@ -40,12 +41,15 @@ with add_tab:
             st.success("Row added.")
 
 with edit_tab:
+    # Allow users to select a record by its ID and choose which column to edit.
     row_id = st.number_input("row_id (shown on the Data page)", min_value=1, step=1, key="edit_id")
     column = st.selectbox("Column to change", columns, key="edit_col")
+    # Display the appropriate input field depending on the selected column's data type.
     if is_number[column]:
         new_value = st.number_input("New value", value=0.0, key="edit_number")
     else:
         new_value = st.text_input("New value", key="edit_text")
+    # Update the selected record and display whether the operation was successful.
     if st.button("Save change"):
         if update_record(conn, int(row_id), column, new_value):
             st.success("Updated.")
@@ -53,6 +57,7 @@ with edit_tab:
             st.error("No row has that id.")
 
 with delete_tab:
+    # Delete the selected record and display whether the operation was successful.
     delete_id = st.number_input("row_id of the row to delete", min_value=1, step=1, key="delete_id")
     sure = st.checkbox("Yes, delete it for good")
     if st.button("Delete row", disabled=not sure):

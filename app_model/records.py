@@ -13,6 +13,7 @@ TABLE = "records"
 def load_csv(conn, csv_path):
     """Copy a CSV file into the records table (replacing what was there). Returns the number of rows."""
     df = pd.read_csv(csv_path)
+    # Save the DataFrame to SQLite, replacing the existing records table
     df.to_sql(TABLE, conn, if_exists="replace", index=False)
     return len(df)
 
@@ -26,6 +27,7 @@ def get_columns(conn):
 
 def get_all_records(conn):
     """Every row, as a table, with a row_id column at the front."""
+    # Retrieve all records from SQLite as a Pandas DataFrame
     return pd.read_sql(f"SELECT rowid AS row_id, * FROM {TABLE}", conn)
 
 

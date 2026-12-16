@@ -13,14 +13,15 @@ import bcrypt
 def generate_hash(password):
     """Turn a password into a bcrypt hash (returned as text)."""
     byte_password = password.encode("utf-8")
+    # Generate a random salt and hash the password
     salt = bcrypt.gensalt()
     hashed = bcrypt.hashpw(byte_password, salt)
     return hashed.decode("utf-8")
 
-
 def is_valid_hash(password, hashed):
     """True if the password matches the stored hash."""
     return bcrypt.checkpw(password.encode("utf-8"), hashed.encode("utf-8"))
+
 
 # ---- SQL: create, read, update, delete -------------------------------------
 def add_user(conn, username, password_hash, first_name="", last_name="",
@@ -30,6 +31,7 @@ def add_user(conn, username, password_hash, first_name="", last_name="",
 
     cur = conn.cursor()
 
+    # Insert the user's details using placeholders to prevent SQL injection
     cur.execute(
         """INSERT INTO users
         (username, password_hash, role, first_name, last_name, email,
@@ -38,8 +40,7 @@ def add_user(conn, username, password_hash, first_name="", last_name="",
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (username, password_hash, role, first_name, last_name, email,
          recovery_email, security_question, security_answer_hash,
-         terms_accepted),
-    )
+         terms_accepted))
 
     conn.commit()
 
@@ -133,8 +134,8 @@ def register_user(conn, username, password, first_name, last_name,
             conn, username, password_hash,
             first_name, last_name, email,
             recovery_email, security_question,
-            answer_hash, 1
-        )
+            answer_hash, 1)
+    # Handle database errors such as duplicate usernames
     except sqlite3.IntegrityError:
         return False, "That username is already taken."
 
@@ -158,10 +159,12 @@ def migrate_users_file(conn, path):
 
     added = 0
 
+    # Read the existing user records one line at a time
     with open(path, "r") as file:
         for line in file:
             name, password_hash = line.strip().split(",", 1)
 
+            # Only migrate users who do not already exist
             if get_user(conn, name) is None:
                 add_user(conn, name, password_hash)
                 added += 1
@@ -176,7 +179,6 @@ def update_password(conn, username, new_password):
     cur = conn.cursor()
     cur.execute(
         "UPDATE users SET password_hash = ? WHERE username = ?",
-        (password_hash, username)
-    )
+        (password_hash, username))
 
     conn.commit()

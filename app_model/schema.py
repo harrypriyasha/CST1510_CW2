@@ -41,8 +41,6 @@ def create_user_table(conn):
 
     for column, definition in new_columns.items():
         if column not in existing_columns:
-            cur.execute(
-                f"ALTER TABLE users ADD COLUMN {column} {definition}"
-            )
+            cur.execute(f"ALTER TABLE users ADD COLUMN {column} {definition}")
 
     conn.commit()

@@ -13,14 +13,17 @@ from app_model.users import get_user
 from app_model.email_verification import generate_otp, send_otp, verify_otp
 
 
+# Define a class to manage the user's profile and account information.
 class ProfilePage:
 
     def __init__(self):
         """Initialise the profile page and retrieve the logged-in user."""
 
+        # Retrieve the logged-in username from Streamlit session state.
         self.username = st.session_state["username"]
         self.user = None
 
+        # Connect to the database and retrieve the user's information.
         conn = connect_database()
 
         try:
@@ -36,6 +39,7 @@ class ProfilePage:
         try:
             cur = conn.cursor()
 
+            # Update the selected user's personal information using SQL placeholders.
             cur.execute(
                 """
                 UPDATE users
@@ -60,6 +64,7 @@ class ProfilePage:
         try:
             send_otp(email, otp)
 
+            # Store the OTP, its expiry time and the number of attempts in session state.
             st.session_state["profile_otp"] = otp
             st.session_state["profile_otp_expiry"] = time.time() + 300
             st.session_state["profile_otp_attempts"] = 0
@@ -72,8 +77,10 @@ class ProfilePage:
     def verify_new_email(self, user_id):
         """Verify the user's new email address using an OTP."""
 
+        # Retrieve the pending profile changes from session state.
         pending = st.session_state.get("profile_pending")
 
+        # Stop if there are no pending changes or they belong to another user.
         if not pending or pending["user_id"] != user_id:
             return
 
@@ -92,6 +99,7 @@ class ProfilePage:
 
         if st.button("Verify Email"):
 
+            # Check whether the OTP has expired.
             if time.time() > st.session_state["profile_otp_expiry"]:
 
                 st.error(
@@ -99,6 +107,7 @@ class ProfilePage:
                     "Please request a new one."
                 )
 
+            # Limit the number of incorrect verification attempts.
             elif st.session_state["profile_otp_attempts"] >= 5:
 
                 st.error(
@@ -108,6 +117,7 @@ class ProfilePage:
 
             else:
 
+                # Check whether the entered OTP matches the generated OTP.
                 ok, message = verify_otp(
                     entered_otp,
                     st.session_state["profile_otp"],
@@ -117,6 +127,7 @@ class ProfilePage:
                 if ok:
 
                     try:
+                        # Update the profile after successful email verification.
                         self.update_profile(
                             pending["user_id"],
                             pending["first_name"],
@@ -124,12 +135,14 @@ class ProfilePage:
                             pending["email"]
                         )
 
+                        # Clear the pending changes and OTP information.
                         st.session_state.pop("profile_pending", None)
                         st.session_state.pop("profile_otp", None)
                         st.session_state.pop("profile_otp_expiry", None)
                         st.session_state.pop("profile_otp_attempts", None)
                         st.session_state.pop("profile_entered_otp", None)
 
+                        # Clear the profile input fields from session state.
                         for key in [
                             f"profile_first_{user_id}",
                             f"profile_last_{user_id}",
@@ -148,6 +161,7 @@ class ProfilePage:
 
                 else:
 
+                    # Increase the failed attempt count and calculate remaining attempts.
                     st.session_state["profile_otp_attempts"] += 1
 
                     remaining = (
@@ -159,9 +173,9 @@ class ProfilePage:
                         f"Attempts remaining: {remaining}"
                     )
 
+        # Allow the user to request another verification code.
         if st.button("Resend Verification Code"):
             self.resend_otp(pending["email"])
-
 
     def edit_profile(self):
         """Display a dialog for editing the user's profile."""
@@ -173,8 +187,10 @@ class ProfilePage:
 
             st.write("Update your personal information below.")
 
+            # Retrieve the user's database ID.
             user_id = user[0]
 
+            # Display input fields containing the user's current information.
             first_name = st.text_input(
                 "First Name",
                 value=user[4],
@@ -187,6 +203,7 @@ class ProfilePage:
                 key=f"profile_last_{user_id}"
             )
 
+            # Display the username as read-only because it cannot be changed here.
             st.text_input(
                 "Username",
                 value=user[1],
@@ -202,6 +219,7 @@ class ProfilePage:
 
             if st.button("Save Changes", type="primary"):
 
+                # Check that all required fields have been completed.
                 if (
                     not first_name.strip()
                     or not last_name.strip()
@@ -212,6 +230,7 @@ class ProfilePage:
                 elif "@" not in email or "." not in email:
                     st.error("Please enter a valid email address.")
 
+                # If the email has changed, send an OTP to verify the new address.
                 elif email.strip().lower() != user[6].lower():
 
                     new_email = email.strip().lower()
@@ -220,6 +239,7 @@ class ProfilePage:
                     try:
                         send_otp(new_email, otp)
 
+                        # Store the pending profile changes until email verification.
                         st.session_state["profile_pending"] = {
                             "user_id": user_id,
                             "first_name": first_name.strip(),
@@ -227,6 +247,7 @@ class ProfilePage:
                             "email": new_email
                         }
 
+                        # Store the OTP and its expiry time.
                         st.session_state["profile_otp"] = otp
                         st.session_state["profile_otp_expiry"] = (
                             time.time() + 300
@@ -242,6 +263,7 @@ class ProfilePage:
                             f"Could not send verification email: {e}"
                         )
 
+                # If the email has not changed, update the other profile details directly.
                 else:
 
                     try:
@@ -254,6 +276,7 @@ class ProfilePage:
 
                         st.success("Your profile has been updated!")
 
+                        # Clear the previous input values from session state.
                         for key in [
                             f"profile_first_{user_id}",
                             f"profile_last_{user_id}",
@@ -266,17 +289,19 @@ class ProfilePage:
                     except sqlite3.Error as e:
                         st.error(f"Could not update your profile: {e}")
 
+            # Display the email verification section when there are pending changes.
             self.verify_new_email(user_id)
 
             if st.button("Cancel"):
                 st.rerun()
 
         edit_dialog()
-        
+
 
     def display_header(self):
         """Display the profile heading and logout button."""
 
+        # Divide the header into two columns for the heading and logout button.
         col1, col2 = st.columns([5, 1])
 
         with col1:
@@ -287,13 +312,15 @@ class ProfilePage:
 
         with col2:
             if st.button("Log out", use_container_width=True):
+
+                # Clear the user's login information and return to the Home page.
                 log_out()
                 st.switch_page("Home.py")
-                
 
     def display_profile(self):
         """Display the user's personal information."""
 
+        # Check whether the user's information was successfully retrieved.
         if self.user is None:
             st.warning("User information could not be found.")
             return
@@ -305,6 +332,7 @@ class ProfilePage:
 
             st.divider()
 
+            # Arrange the profile details into two columns.
             col1, col2 = st.columns(2)
 
             with col1:
@@ -323,13 +351,14 @@ class ProfilePage:
 
             st.divider()
 
+            # Open the profile editing dialog when the user clicks the button.
             if st.button("Edit Profile", type="primary"):
                 self.edit_profile()
-                
 
     def run(self):
         """Run the complete Profile page."""
 
+        # Configure the page and check that the user is logged in.
         st.set_page_config(
             page_title="My Profile",
             layout="wide"
@@ -337,10 +366,12 @@ class ProfilePage:
 
         require_login()
 
+        # Display the profile header and personal information.
         self.display_header()
         self.display_profile()
 
 
+# Create the ProfilePage object and run the application when executed directly.
 if __name__ == "__main__":
     page = ProfilePage()
     page.run()

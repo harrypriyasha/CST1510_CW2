@@ -15,9 +15,11 @@ MUST_HAVE = ["cases", "continent"]                   # drop any row that is empt
 
 RAW_FILE = Path(__file__).parent / "DATA" / "raw.csv"
 
+# Define a class to handle retrieving, processing and saving COVID-19 data.
 class DataLoader:
 
     def __init__(self, url, params, records_key=None):
+        """Initialise the DataLoader with API settings and empty data attributes."""
         self.url = url
         self.params = params
         self.records_key = records_key
@@ -32,8 +34,7 @@ class DataLoader:
             response = requests.get(
                 self.url,
                 params=self.params,
-                timeout=15
-            )
+                timeout=15)
             response.raise_for_status()
 
             self.data = response.json()

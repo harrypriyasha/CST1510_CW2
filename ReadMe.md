@@ -1,10 +1,14 @@
 # PRIYA-SCOPE
 
-PRIYA-SCOPE is a COVID-19 Data and Analytics Platform designed for students, researchers, healthcare professionals and medical staff who want to explore and understand COVID-19 trends across different countries.It provides interactive dashboards, data tables and AI-powered insights to help users analyse COVID-19 statistics and better understand the impact of the pandemic.
+PRIYA-SCOPE is a COVID-19 Data and Analytics Platform designed for students, researchers, healthcare professionals and medical staff who want to explore and understand COVID-19 trends across different countries. It provides interactive dashboards, data tables and AI-powered insights to help users analyse COVID-19 statistics and better understand the impact of the pandemic.
 
 **Data source:** [disease.sh COVID-19 API](https://disease.sh/v3/covid-19/countries)
 
 The application retrieves country-level COVID-19 data, including country, continent, total cases, deaths and population.
+
+## Git Hub Repository
+
+https://github.com/harrypriyasha/CST1510_CW2.git
 
 ## Live Demo
 

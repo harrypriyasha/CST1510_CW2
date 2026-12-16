@@ -16,15 +16,16 @@ def send_otp(receiver_email, otp):
     app_password = st.secrets["email"]["app_password"]
 
     message = EmailMessage()
-    message["Subject"] = "CST1510 App - Email Verification"
+    message["Subject"] = "PRIYA-SCOPE - Email Verification"
     message["From"] = sender_email
     message["To"] = receiver_email
 
     message.set_content(
         f"""
-        Hello, 
+        Hello,
+        Welcome to PRIYA-SCOPE 
 
-        Your CST1510 App verification code is: {otp}
+        Your verification code is: {otp}
 
         This code expires in 5 minutes.
 
@@ -32,6 +33,7 @@ def send_otp(receiver_email, otp):
         """
     )
 
+    # Connect securely to Gmail, authenticate the sender and send the OTP email.
     with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
         server.login(sender_email, app_password)
         server.send_message(message)

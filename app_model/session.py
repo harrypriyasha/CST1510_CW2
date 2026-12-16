@@ -14,12 +14,14 @@ def init_session():
 
 
 def log_in(username, role):
+    """Log in the user by storing their username and role in session state."""
     st.session_state["logged_in"] = True
     st.session_state["username"] = username
     st.session_state["role"] = role
 
 
 def log_out():
+    """Log out the user and clear their session information."""
     st.session_state["logged_in"] = False
     st.session_state["username"] = ""
     st.session_state["role"] = ""
